@@ -1,0 +1,1 @@
+All the files for Frontend belongs to this folder
