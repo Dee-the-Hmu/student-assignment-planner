@@ -9,7 +9,7 @@ users
     sjsu_id (unique)
     name
     email (must be unique)
-    password HASHED (authentication)
+    password_hashed (authentication)
 courses
     id (primary key)
     user_id (foreign key to users.id)
