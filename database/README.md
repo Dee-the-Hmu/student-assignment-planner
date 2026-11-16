@@ -1,0 +1,1 @@
+All the files for DB schema belongs to this folder

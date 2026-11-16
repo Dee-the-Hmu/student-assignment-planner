@@ -1,0 +1,1 @@
+Everything I do for AWS hosting will be recorded in this folder
