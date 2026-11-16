@@ -11,7 +11,7 @@ SQLAlchemy model class = DB table
 currently planned 3 tables 
 users
     id (primary key)
-    sjsu-id (unique)
+    sjsu_id (unique)
     name
     email (must be unique)
     password HASHED (authentication)
