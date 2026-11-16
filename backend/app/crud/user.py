@@ -4,10 +4,10 @@ from sqlalchemy import select
 from models.user import User 
 from schemas.user import UserCreate
 
-from core.security import password_hash
+from core.security import hash_password
 
 def create_user(db: Session, user : UserCreate) -> User:
-    password_hashed = password_hash(user.password)
+    password_hashed = hash_password(user.password)
 
     db_user = User(
         sjsu_id=user.sjsu_id,
@@ -23,17 +23,17 @@ def create_user(db: Session, user : UserCreate) -> User:
     # Return the created SQLAlchemy object
     return db_user
 
-def get_user_by_id(db: Session, user_id: int):
+def get_user_by_id(db: Session, user_id: int) -> User | None:
     return db.scalar(
         select(User).where(User.id == user_id)
     )
 
-def get_user_by_email(db: Session, email: str):
+def get_user_by_email(db: Session, email: str) -> User | None:
     return db.scalar(
         select(User).where(User.email == email)
     )
 
-def get_user_by_sjsu_id(db: Session, sjsu_id: str):
+def get_user_by_sjsu_id(db: Session, sjsu_id: str) -> User | None:
     return db.scalar(
         select(User).where(User.sjsu_id == sjsu_id)
     )
