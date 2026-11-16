@@ -6,7 +6,7 @@ from schemas.user import UserCreate
 
 from core.security import password_hash
 
-def create_user(db: Session, user : UserCreate):
+def create_user(db: Session, user : UserCreate) -> User:
     password_hashed = password_hash(user.password)
 
     db_user = User(
