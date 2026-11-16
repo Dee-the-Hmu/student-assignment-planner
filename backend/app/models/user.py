@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String
 
-from database import Base
+from app.models.database import Base
 
 """
 inherting from (Declarative) Base allows SQLAlchemy to recognize the class as DB table

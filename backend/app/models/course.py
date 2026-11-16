@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, ForeignKey
 
-from database import Base
+from app.models.database import Base
 
 class Course(Base):
     __tablename__ = "courses"

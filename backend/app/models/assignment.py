@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, ForeignKey, Text, Boolean, DateTime # Imports database column types and ForeignKey
 
-from database import Base
+from app.models.database import Base
 
 from datetime import datetime
 
