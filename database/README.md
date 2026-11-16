@@ -3,7 +3,7 @@ All the files about DB schema belongs to this folder
 currently planned 3 tables 
 users
     id (primary key)
-    SJSU-id (unique)
+    sjsu-id (unique)
     name
     email (must be unique)
     password HASHED (authentication)
