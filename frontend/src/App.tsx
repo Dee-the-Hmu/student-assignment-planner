@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type FormEvent, useMemo, useState } from 'react'
 import {
   Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
@@ -26,6 +26,7 @@ const initialAssignments: Assignment[] = [
 ]
 
 function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [page, setPage] = useState<Page>('dashboard')
   const [assignments, setAssignments] = useState(initialAssignments)
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -38,6 +39,10 @@ function App() {
   const addAssignment = (title: string, course: string, date: string) => {
     setAssignments(items => [{ id: Date.now(), title, course, due: date === 'Nov 17, 2026' ? 'Today' : date, date, status: 'Not started', priority: 'Medium' }, ...items])
     setShowAdd(false)
+  }
+
+  if (!isLoggedIn) {
+    return <AuthPage onLogin={() => setIsLoggedIn(true)} />
   }
 
   return <div className="app-shell">
@@ -62,6 +67,39 @@ function App() {
       </div>
     </main>
     {showAdd && <AddModal onClose={() => setShowAdd(false)} onAdd={addAssignment} />}
+  </div>
+}
+
+function AuthPage({ onLogin }: { onLogin: () => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onLogin()
+  }
+
+  return <div className="auth-shell">
+    <div className="auth-decoration auth-decoration-one" />
+    <div className="auth-decoration auth-decoration-two" />
+    <div className="auth-card">
+      <div className="auth-brand"><div className="brand-mark"><Sparkles size={18} /></div><span>StudyFlow</span></div>
+      <div className="auth-heading">
+        <p className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</p>
+        <h1>{mode === 'login' ? 'Welcome back!' : 'Create your account'}</h1>
+        <p>{mode === 'login' ? 'Sign in to continue planning your semester.' : 'Start organizing your assignments today.'}</p>
+      </div>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        {mode === 'register' && <label>Full name<input required value={name} onChange={event => setName(event.target.value)} placeholder="Mari Yamaguchi" /></label>}
+        <label>Email address<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label>
+        <label>Password<input required type="password" minLength={6} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 6 characters" /></label>
+        <button className="primary-button auth-submit" type="submit">{mode === 'login' ? 'Sign in' : 'Create account'} <ChevronRight size={17} /></button>
+      </form>
+      <p className="auth-switch">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create one' : 'Sign in'}</button></p>
+    </div>
+    <p className="auth-footer">A simpler way to stay on top of your studies.</p>
   </div>
 }
 
