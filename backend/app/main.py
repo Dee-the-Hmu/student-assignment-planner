@@ -4,6 +4,8 @@ from app.routers import auth
 
 # creates the backend application 
 app = FastAPI(title = "Student Assignment Planner")
+
+
 app.include_router(auth.router)
 
 @app.get("/")
