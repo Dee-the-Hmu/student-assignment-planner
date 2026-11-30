@@ -1,10 +1,10 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from models.user import User 
-from schemas.user import UserCreate
+from app.models.user import User 
+from app.schemas.user import UserCreate
 
-from core.security import hash_password
+from app.core.security import hash_password
 
 def create_user(db: Session, user : UserCreate) -> User:
     password_hashed = hash_password(user.password)
