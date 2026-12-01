@@ -13,4 +13,12 @@ courses.py → course create/read/update/delete endpoints
     - GET /courses/id = to get a course with id
     - PUT /courses/id = to edit a course 
     - DELETE /courses/id = to delete a course
+
 assignments.py → assignment create/read/update/delete endpoints
+    - POST /courses/{course_id}/assignments = to add an assignment
+    - GET /assignment = to get all of the user's assignment
+    - GET /courses/{course_id}/assignments = get the assignments of a user's specific course
+    - GET /assignments/{assignment_id} = to get an assignment by its id
+    - PUT /assignments/{assignment_id} = to update an assignment
+    - DELETE /assignments/{assignment_id} 
+    

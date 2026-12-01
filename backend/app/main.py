@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import auth, courses
+from app.routers import auth, courses, assignments
 
 # creates the backend application 
 app = FastAPI(title = "Student Assignment Planner")
@@ -8,6 +8,7 @@ app = FastAPI(title = "Student Assignment Planner")
 
 app.include_router(auth.router)
 app.include_router(courses.router)
+app.include_router(assignments.router)
 
 @app.get("/")
 def root():
