@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, func
 
 from app.models.course import Course
 from app. schemas.course import CourseCreate, CourseUpdate
@@ -75,8 +75,8 @@ def get_course_by_name_and_code(db: Session,
                                 code: str) -> Course | None:
     statement = select(Course).where(
         Course.user_id == user_id,
-        Course.name == name, 
-        Course.code == code,
+        func.lower(func.trim(Course.name)) == name.strip().lower(),
+        func.lower(func.trim(Course.code)) == code.strip().lower(),
     )
 
     return db.scalar(statement)
