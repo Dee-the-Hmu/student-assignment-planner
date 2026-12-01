@@ -22,6 +22,15 @@ import {
 } from "./api/courses";
 
 import {
+  createAssignment,
+  deleteAssignment,
+  getAssignments,
+  setAssignmentCompleted,
+  updateAssignment,
+  type Assignment as ApiAssignment,
+} from "./api/assignments";
+
+import {
   Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
   Settings, Sparkles, Target, X, XCircle,
@@ -173,7 +182,9 @@ function App() {
       <div className="page-wrap">
         {page === 'dashboard' && <Dashboard assignments={assignments} completed={completed} onNavigate={setPage} onToggle={toggleComplete} onAdd={() => setShowAdd(true)} />}
         {page === 'courses' && <Courses />}
-        {page === 'assignments' && <Assignments assignments={filtered} search={search} setSearch={setSearch} onToggle={toggleComplete} onAdd={() => setShowAdd(true)} />}
+        {page === 'assignments' && 
+        <Assignments />
+        }
       </div>
     </main>
     {showAdd && <AddModal onClose={() => setShowAdd(false)} onAdd={addAssignment} />}
@@ -383,8 +394,6 @@ function Dashboard({ assignments, completed, onNavigate, onToggle, onAdd }: { as
 
 function Stat({ icon, label, value, hint, color }: { icon: React.ReactNode; label: string; value: string; hint: string; color: string }) { return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><p>{label}</p><strong>{value}</strong><small>{hint}</small></div></div> }
 function AssignmentRow({ assignment: a, onToggle }: { assignment: Assignment; onToggle: (id: number) => void }) { return <div className={`assignment-row ${a.status === 'Completed' ? 'done' : ''}`}><button className={`check-box ${a.status === 'Completed' ? 'checked' : ''}`} onClick={() => onToggle(a.id)}>{a.status === 'Completed' && <Check size={14} />}</button><div className="assignment-main"><b>{a.title}</b><span>{a.course} <i>•</i> {a.due}</span></div><span className={`priority ${a.priority.toLowerCase()}`}>{a.priority}</span><ChevronRight size={17} className="muted" /></div> }
-
-function Assignments({ assignments, search, setSearch, onToggle, onAdd }: { assignments: Assignment[]; search: string; setSearch: (s: string) => void; onToggle: (id: number) => void; onAdd: () => void }) { return <><div className="page-title-row"><div><p className="eyebrow">YOUR WORK</p><h1>Assignments</h1><p className="subtitle">Manage your deadlines and keep making progress.</p></div><button className="primary-button" onClick={onAdd}><Plus size={18} /> Add assignment</button></div><div className="toolbar"><div className="search-box"><Search size={18} /><input placeholder="Search assignments..." value={search} onChange={e => setSearch(e.target.value)} /></div><select><option>All courses</option>{courses.map(c => <option key={c.id}>{c.code}</option>)}</select><select><option>All statuses</option><option>Not started</option><option>In progress</option><option>Completed</option></select></div><section className="panel full-panel"><div className="table-head"><span>ASSIGNMENT</span><span>COURSE</span><span>DUE DATE</span><span>STATUS</span><span /></div>{assignments.map(a => <div className="table-row" key={a.id}><div className="table-assignment"><button className={`check-box ${a.status === 'Completed' ? 'checked' : ''}`} onClick={() => onToggle(a.id)}>{a.status === 'Completed' && <Check size={14} />}</button><b>{a.title}</b></div><span>{a.course}</span><span>{a.date}</span><span className={`status-pill ${a.status.toLowerCase().replace(' ', '-')}`}>{a.status}</span><ChevronRight size={17} className="muted" /></div>)}</section></> }
 
 function Courses() {
   const [courses, setCourses] = useState<ApiCourse[]>([]);
@@ -705,5 +714,551 @@ function Courses() {
 }
 
 function AddModal({ onClose, onAdd }: { onClose: () => void; onAdd: (title: string, course: string, date: string) => void }) { const [title, setTitle] = useState(''); const [course, setCourse] = useState('CS 149'); const [date, setDate] = useState('Nov 21, 2026'); return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={e => e.stopPropagation()}><div className="modal-header"><div><h2>New assignment</h2><p>Add something to your study plan.</p></div><button className="icon-button" onClick={onClose}><X size={20} /></button></div><label>Assignment name<input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Reading response" /></label><div className="form-row"><label>Course<select value={course} onChange={e => setCourse(e.target.value)}>{courses.map(c => <option key={c.id}>{c.code}</option>)}</select></label><label>Due date<input value={date} onChange={e => setDate(e.target.value)} /></label></div><div className="modal-actions"><button className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={!title.trim()} onClick={() => onAdd(title, course, date)}>Add assignment</button></div></div></div> }
+
+function Assignments() {
+  const [assignments, setAssignments] = useState<
+    ApiAssignment[]
+  >([]);
+
+  const [courses, setCourses] = useState<ApiCourse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingAssignment, setEditingAssignment] =
+    useState<ApiAssignment | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [updatingAssignmentId, setUpdatingAssignmentId] =
+    useState<number | null>(null);
+  const [deletingAssignmentId, setDeletingAssignmentId] =
+    useState<number | null>(null);
+
+  useEffect(() => {
+    Promise.all([getAssignments(), getCourses()])
+      .then(([assignmentData, courseData]) => {
+        setAssignments(assignmentData);
+        setCourses(courseData);
+      })
+      .catch((error) => {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not load assignments",
+        );
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, []);
+
+  function formatDueDate(value: string) {
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(value));
+  }
+
+  function formatDateTimeInput(value: string) {
+    const date = new Date(value);
+    const timezoneOffset =
+      date.getTimezoneOffset() * 60 * 1000;
+
+    return new Date(date.getTime() - timezoneOffset)
+      .toISOString()
+      .slice(0, 16);
+  }
+
+  function getCourseLabel(courseId: number) {
+    const course = courses.find(
+      (item) => item.id === courseId,
+    );
+
+    return course
+      ? `${course.code} - ${course.name}`
+      : "Unknown course";
+  }
+
+  function openCreateModal() {
+    setEditingAssignment(null);
+    setTitle("");
+    setDescription("");
+    setCourseId(courses[0] ? String(courses[0].id) : "");
+    setDueDate("");
+    setError("");
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(assignment: ApiAssignment) {
+    setEditingAssignment(assignment);
+    setTitle(assignment.title);
+    setDescription(assignment.description ?? "");
+    setCourseId(String(assignment.course_id));
+    setDueDate(formatDateTimeInput(assignment.due_date));
+    setError("");
+    setIsModalOpen(true);
+  }
+
+  function closeModal() {
+    setIsModalOpen(false);
+    setEditingAssignment(null);
+    setTitle("");
+    setDescription("");
+    setCourseId("");
+    setDueDate("");
+  }
+
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setError("");
+
+    if (!courseId) {
+      setError("Please select a course");
+      return;
+    }
+
+    if (!dueDate) {
+      setError("Please select a due date");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const dueDateIso = new Date(dueDate).toISOString();
+
+      if (editingAssignment) {
+        const updatedAssignment = await updateAssignment(
+          editingAssignment.id,
+          {
+            title: title.trim(),
+            description: description.trim(),
+            due_date: dueDateIso,
+          },
+        );
+
+        setAssignments((currentAssignments) =>
+          currentAssignments.map((assignment) =>
+            assignment.id === updatedAssignment.id
+              ? updatedAssignment
+              : assignment,
+          ),
+        );
+      } else {
+        const newAssignment = await createAssignment(
+          Number(courseId),
+          {
+            title: title.trim(),
+            description:
+              description.trim() || undefined,
+            due_date: dueDateIso,
+          },
+        );
+
+        setAssignments((currentAssignments) => [
+          ...currentAssignments,
+          newAssignment,
+        ]);
+      }
+
+      closeModal();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not save assignment",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleToggleComplete(
+    assignment: ApiAssignment,
+  ) {
+    setError("");
+    setUpdatingAssignmentId(assignment.id);
+
+    try {
+      const updatedAssignment =
+        await setAssignmentCompleted(
+          assignment.id,
+          !assignment.is_completed,
+        );
+
+      setAssignments((currentAssignments) =>
+        currentAssignments.map((item) =>
+          item.id === updatedAssignment.id
+            ? updatedAssignment
+            : item,
+        ),
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not update assignment",
+      );
+    } finally {
+      setUpdatingAssignmentId(null);
+    }
+  }
+
+  async function handleDelete(
+    assignment: ApiAssignment,
+  ) {
+    const confirmed = window.confirm(
+      `Delete "${assignment.title}"?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setError("");
+    setDeletingAssignmentId(assignment.id);
+
+    try {
+      await deleteAssignment(assignment.id);
+
+      setAssignments((currentAssignments) =>
+        currentAssignments.filter(
+          (item) => item.id !== assignment.id,
+        ),
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete assignment",
+      );
+    } finally {
+      setDeletingAssignmentId(null);
+    }
+  }
+
+  const filteredAssignments = assignments.filter(
+    (assignment) => {
+      const matchesSearch =
+        `${assignment.title} ${getCourseLabel(
+          assignment.course_id,
+        )}`
+          .toLowerCase()
+          .includes(search.toLowerCase());
+
+      const matchesCourse =
+        courseFilter === "all" ||
+        assignment.course_id === Number(courseFilter);
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "completed" &&
+          assignment.is_completed) ||
+        (statusFilter === "incomplete" &&
+          !assignment.is_completed);
+
+      return (
+        matchesSearch &&
+        matchesCourse &&
+        matchesStatus
+      );
+    },
+  );
+
+  if (isLoading) {
+    return <p>Loading assignments...</p>;
+  }
+
+  return (
+    <>
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">YOUR WORK</p>
+          <h1>Assignments</h1>
+          <p className="subtitle">
+            Manage your deadlines and keep making progress.
+          </p>
+        </div>
+
+        <button
+          className="primary-button"
+          onClick={openCreateModal}
+          disabled={courses.length === 0}
+        >
+          <Plus size={18} />
+          Add assignment
+        </button>
+      </div>
+
+      {error && <p className="error-message">{error}</p>}
+
+      <div className="toolbar">
+        <div className="search-box">
+          <Search size={18} />
+
+          <input
+            placeholder="Search assignments..."
+            value={search}
+            onChange={(event) =>
+              setSearch(event.target.value)
+            }
+          />
+        </div>
+
+        <select
+          value={courseFilter}
+          onChange={(event) =>
+            setCourseFilter(event.target.value)
+          }
+        >
+          <option value="all">All courses</option>
+
+          {courses.map((course) => (
+            <option
+              key={course.id}
+              value={course.id}
+            >
+              {course.code}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(event) =>
+            setStatusFilter(event.target.value)
+          }
+        >
+          <option value="all">All statuses</option>
+          <option value="incomplete">Incomplete</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+
+      <section className="panel full-panel">
+        <div className="table-head">
+          <span>ASSIGNMENT</span>
+          <span>COURSE</span>
+          <span>DUE DATE</span>
+          <span>STATUS</span>
+          <span>ACTIONS</span>
+        </div>
+
+        {filteredAssignments.length === 0 && (
+          <p>No assignments found.</p>
+        )}
+
+        {filteredAssignments.map((assignment) => (
+          <div
+            className="table-row"
+            key={assignment.id}
+          >
+            <div className="table-assignment">
+              <button
+                type="button"
+                className={`check-box ${
+                  assignment.is_completed
+                    ? "checked"
+                    : ""
+                }`}
+                disabled={
+                  updatingAssignmentId === assignment.id
+                }
+                onClick={() =>
+                  handleToggleComplete(assignment)
+                }
+              >
+                {assignment.is_completed && (
+                  <Check size={14} />
+                )}
+              </button>
+
+              <b>{assignment.title}</b>
+            </div>
+
+            <span>
+              {getCourseLabel(assignment.course_id)}
+            </span>
+
+            <span>
+              {formatDueDate(assignment.due_date)}
+            </span>
+
+            <span
+              className={`status-pill ${
+                assignment.is_completed
+                  ? "completed"
+                  : "not-started"
+              }`}
+            >
+              {assignment.is_completed
+                ? "Completed"
+                : "Not started"}
+            </span>
+
+            <div className="assignment-actions">
+              <button
+                type="button"
+                className="text-button"
+                onClick={() =>
+                  openEditModal(assignment)
+                }
+              >
+                Edit
+              </button>
+
+              <button
+                type="button"
+                className="text-button"
+                disabled={
+                  deletingAssignmentId === assignment.id
+                }
+                onClick={() =>
+                  handleDelete(assignment)
+                }
+              >
+                {deletingAssignmentId === assignment.id
+                  ? "Deleting..."
+                  : "Delete"}
+              </button>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {isModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={closeModal}
+        >
+          <div
+            className="modal"
+            onClick={(event) =>
+              event.stopPropagation()
+            }
+          >
+            <div className="modal-header">
+              <div>
+                <h2>
+                  {editingAssignment
+                    ? "Edit assignment"
+                    : "New assignment"}
+                </h2>
+
+                <p>
+                  {editingAssignment
+                    ? "Update assignment details."
+                    : "Add something to your study plan."}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="icon-button"
+                onClick={closeModal}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <label>
+                Assignment title
+                <input
+                  required
+                  value={title}
+                  onChange={(event) =>
+                    setTitle(event.target.value)
+                  }
+                  placeholder="Reading response"
+                />
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  value={description}
+                  onChange={(event) =>
+                    setDescription(event.target.value)
+                  }
+                  placeholder="Optional description"
+                />
+              </label>
+
+              <label>
+                Course
+                <select
+                  required
+                  value={courseId}
+                  disabled={Boolean(editingAssignment)}
+                  onChange={(event) =>
+                    setCourseId(event.target.value)
+                  }
+                >
+                  {courses.map((course) => (
+                    <option
+                      key={course.id}
+                      value={course.id}
+                    >
+                      {course.code} - {course.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Due date
+                <input
+                  required
+                  type="datetime-local"
+                  value={dueDate}
+                  onChange={(event) =>
+                    setDueDate(event.target.value)
+                  }
+                />
+              </label>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={closeModal}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Saving..."
+                    : editingAssignment
+                      ? "Save changes"
+                      : "Add assignment"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default App
