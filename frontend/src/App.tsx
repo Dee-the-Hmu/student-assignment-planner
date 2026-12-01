@@ -31,9 +31,9 @@ import {
 } from "./api/assignments";
 
 import {
-  Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
+  BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
-  Settings, Sparkles, Target, X, XCircle,
+  Sparkles, Target, X, XCircle,
 } from 'lucide-react'
 
 type Page = 'dashboard' | 'courses' | 'assignments'
@@ -158,11 +158,19 @@ function App() {
       <div className="workspace-label">MY WORKSPACE</div>
       <nav>
         <NavItem icon={<LayoutDashboard size={19} />} label="Dashboard" active={page === 'dashboard'} onClick={() => { setPage('dashboard'); setSidebarOpen(false) }} />
-        <NavItem icon={<ClipboardList size={19} />} label="Assignments" active={page === 'assignments'} badge={assignments.filter(a => a.status !== 'Completed').length} onClick={() => { setPage('assignments'); setSidebarOpen(false) }} />
+        <NavItem
+          icon={<ClipboardList size={19} />}
+          label="Assignments"
+          active={page === "assignments"}
+          onClick={() => {
+            setPage("assignments");
+            setSidebarOpen(false);
+          }}
+        />
         <NavItem icon={<BookOpen size={19} />} label="Courses" active={page === 'courses'} onClick={() => { setPage('courses'); setSidebarOpen(false) }} />
         <NavItem icon={<CalendarDays size={19} />} label="Calendar" soon onClick={() => {}} />
       </nav>
-      <div className="sidebar-bottom"><NavItem icon={<Settings size={19} />} label="Settings" onClick={() => {}} />
+      <div className="sidebar-bottom">
       <NavItem
         icon={<LogOut size={19} />}
         label="Log out"
@@ -172,7 +180,8 @@ function App() {
     </aside>
     {sidebarOpen && <div className="mobile-backdrop" onClick={() => setSidebarOpen(false)} />}
     <main className="main-content">
-      <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button><div className="topbar-spacer" /><button className="icon-button"><Bell size={19} /><span className="notification-dot" /></button>
+      <header className="topbar">
+      <div className="topbar-spacer" />
       <div className="user-avatar">
       {user.name.slice(0, 2).toUpperCase()}
     </div>
@@ -180,7 +189,12 @@ function App() {
     <div className="user-name">{user.name}</div>
       <ChevronRight size={16} className="muted" /></header>
       <div className="page-wrap">
-        {page === 'dashboard' && <Dashboard assignments={assignments} completed={completed} onNavigate={setPage} onToggle={toggleComplete} onAdd={() => setShowAdd(true)} />}
+        {page === "dashboard" && (
+        <Dashboard
+          userName={user.name}
+          onNavigate={setPage}
+        />
+        )}
         {page === 'courses' && <Courses />}
         {page === 'assignments' && 
         <Assignments />
@@ -383,13 +397,347 @@ function NavItem({ icon, label, active, badge, soon, onClick }: { icon: React.Re
   return <button className={`nav-item ${active ? 'active' : ''}`} onClick={onClick}>{icon}<span>{label}</span>{badge !== undefined && <span className="nav-badge">{badge}</span>}{soon && <span className="soon">Soon</span>}</button>
 }
 
-function Dashboard({ assignments, completed, onNavigate, onToggle, onAdd }: { assignments: Assignment[]; completed: number; onNavigate: (p: Page) => void; onToggle: (id: number) => void; onAdd: () => void }) {
-  const upcoming = assignments.filter(a => a.status !== 'Completed').slice(0, 4)
-  return <>
-    <div className="welcome-row"><div><p className="eyebrow">TUESDAY, NOVEMBER 17, 2026</p><h1>Good morning, Mari <span>✦</span></h1><p className="subtitle">Here’s what’s happening with your studies today.</p></div><button className="primary-button" onClick={onAdd}><Plus size={18} /> Add assignment</button></div>
-    <section className="stats-grid"><Stat icon={<ClipboardList />} label="Active assignments" value={String(assignments.length - completed)} hint="Keep moving forward" color="purple" /><Stat icon={<Clock3 />} label="Due this week" value="4" hint="2 high priority" color="orange" /><Stat icon={<CheckCircle2 />} label="Completed" value={`${completed}`} hint="Great progress!" color="green" /><Stat icon={<Target />} label="Study streak" value="5 days" hint="Personal best: 12 days" color="blue" /></section>
-    <div className="content-grid"><section className="panel upcoming-panel"><div className="panel-heading"><div><h2>Upcoming assignments</h2><p>Stay on top of what’s next.</p></div><button className="text-button" onClick={() => onNavigate('assignments')}>View all <ChevronRight size={16} /></button></div><div className="assignment-list">{upcoming.map(a => <AssignmentRow key={a.id} assignment={a} onToggle={onToggle} />)}</div></section><section className="panel progress-panel"><div className="panel-heading"><div><h2>Course progress</h2><p>At a glance</p></div><button className="text-button" onClick={() => onNavigate('courses')}>All courses <ChevronRight size={16} /></button></div>{courses.map(c => <div className="progress-course" key={c.id}><div className={`course-icon ${c.color}`}>{c.code.split(' ')[1] || c.code}</div><div className="progress-info"><div className="progress-label"><b>{c.code}</b><span>{c.completed}/{c.total}</span></div><div className="progress-track"><div className={`progress-fill ${c.color}`} style={{ width: `${c.completed / c.total * 100}%` }} /></div></div></div>)}</section></div>
-  </>
+function Dashboard({
+  userName,
+  onNavigate,
+}: {
+  userName: string;
+  onNavigate: (page: Page) => void;
+}) {
+  const [assignments, setAssignments] = useState<
+    ApiAssignment[]
+  >([]);
+
+  const [courses, setCourses] = useState<ApiCourse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingAssignmentId, setUpdatingAssignmentId] =
+    useState<number | null>(null);
+
+  useEffect(() => {
+    Promise.all([getAssignments(), getCourses()])
+      .then(([assignmentData, courseData]) => {
+        setAssignments(assignmentData);
+        setCourses(courseData);
+      })
+      .catch((error) => {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not load dashboard data",
+        );
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, []);
+
+  async function toggleAssignment(
+    assignment: ApiAssignment,
+  ) {
+    setError("");
+    setUpdatingAssignmentId(assignment.id);
+
+    try {
+      const updatedAssignment =
+        await setAssignmentCompleted(
+          assignment.id,
+          !assignment.is_completed,
+        );
+
+      setAssignments((currentAssignments) =>
+        currentAssignments.map((item) =>
+          item.id === updatedAssignment.id
+            ? updatedAssignment
+            : item,
+        ),
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not update assignment",
+      );
+    } finally {
+      setUpdatingAssignmentId(null);
+    }
+  }
+
+  function formatDueDate(value: string) {
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(value));
+  }
+
+  function getCourseCode(courseId: number) {
+    const course = courses.find(
+      (item) => item.id === courseId,
+    );
+
+    return course?.code ?? "Unknown course";
+  }
+
+  const completedCount = assignments.filter(
+    (assignment) => assignment.is_completed,
+  ).length;
+
+  const activeCount =
+    assignments.length - completedCount;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const weekEnd = new Date(today);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+
+  const dueThisWeekCount = assignments.filter(
+    (assignment) => {
+      if (assignment.is_completed) {
+        return false;
+      }
+
+      const dueDate = new Date(assignment.due_date);
+
+      return dueDate >= today && dueDate <= weekEnd;
+    },
+  ).length;
+
+  const upcomingAssignments = assignments
+    .filter((assignment) => !assignment.is_completed)
+    .sort(
+      (first, second) =>
+        new Date(first.due_date).getTime() -
+        new Date(second.due_date).getTime(),
+    )
+    .slice(0, 4);
+
+  const firstName = userName.split(" ")[0];
+
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  })
+    .format(new Date())
+    .toUpperCase();
+
+  if (isLoading) {
+    return <p>Loading dashboard...</p>;
+  }
+
+  return (
+    <>
+      <div className="welcome-row">
+        <div>
+          <p className="eyebrow">{dateLabel}</p>
+
+          <h1>
+            Good morning, {firstName} <span>✦</span>
+          </h1>
+
+          <p className="subtitle">
+            Here’s what’s happening with your studies today.
+          </p>
+        </div>
+
+        <button
+          className="primary-button"
+          onClick={() => onNavigate("assignments")}
+        >
+          <Plus size={18} />
+          Add assignment
+        </button>
+      </div>
+
+      {error && <p className="error-message">{error}</p>}
+
+      <section className="stats-grid">
+        <Stat
+          icon={<ClipboardList />}
+          label="Active assignments"
+          value={String(activeCount)}
+          hint="Keep moving forward"
+          color="purple"
+        />
+
+        <Stat
+          icon={<Clock3 />}
+          label="Due this week"
+          value={String(dueThisWeekCount)}
+          hint="Check your deadlines"
+          color="orange"
+        />
+
+        <Stat
+          icon={<CheckCircle2 />}
+          label="Completed"
+          value={String(completedCount)}
+          hint="Great progress!"
+          color="green"
+        />
+
+        <Stat
+          icon={<Target />}
+          label="Study streak"
+          value="—"
+          hint="Not tracked yet"
+          color="blue"
+        />
+      </section>
+
+      <div className="content-grid">
+        <section className="panel upcoming-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Upcoming assignments</h2>
+              <p>Stay on top of what’s next.</p>
+            </div>
+
+            <button
+              className="text-button"
+              onClick={() => onNavigate("assignments")}
+            >
+              View all
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          <div className="assignment-list">
+            {upcomingAssignments.length === 0 && (
+              <p>No upcoming assignments.</p>
+            )}
+
+            {upcomingAssignments.map((assignment) => (
+              <div
+                className="assignment-row"
+                key={assignment.id}
+              >
+                <button
+                  type="button"
+                  className="check-box"
+                  disabled={
+                    updatingAssignmentId === assignment.id
+                  }
+                  onClick={() =>
+                    toggleAssignment(assignment)
+                  }
+                />
+
+                <div className="assignment-main">
+                  <b>{assignment.title}</b>
+
+                  <span>
+                    {getCourseCode(assignment.course_id)}
+                    <i>•</i>
+                    {formatDueDate(
+                      assignment.due_date,
+                    )}
+                  </span>
+                </div>
+
+                <ChevronRight
+                  size={17}
+                  className="muted"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel progress-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Course progress</h2>
+              <p>At a glance</p>
+            </div>
+
+            <button
+              className="text-button"
+              onClick={() => onNavigate("courses")}
+            >
+              All courses
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          {courses.length === 0 && (
+            <p>No courses yet.</p>
+          )}
+
+          {courses.map((course, index) => {
+            const courseAssignments =
+              assignments.filter(
+                (assignment) =>
+                  assignment.course_id === course.id,
+              );
+
+            const completedAssignments =
+              courseAssignments.filter(
+                (assignment) =>
+                  assignment.is_completed,
+              ).length;
+
+            const totalAssignments =
+              courseAssignments.length;
+
+            const progress =
+              totalAssignments === 0
+                ? 0
+                : Math.round(
+                    (completedAssignments /
+                      totalAssignments) *
+                      100,
+                  );
+
+            const colors = [
+              "violet",
+              "blue",
+              "orange",
+              "green",
+            ];
+
+            const color =
+              colors[index % colors.length];
+
+            return (
+              <div
+                className="progress-course"
+                key={course.id}
+              >
+                <div
+                  className={`course-icon ${color}`}
+                >
+                  {course.code.replace(" ", "")}
+                </div>
+
+                <div className="progress-info">
+                  <div className="progress-label">
+                    <b>{course.code}</b>
+                    <span>
+                      {completedAssignments}/
+                      {totalAssignments}
+                    </span>
+                  </div>
+
+                  <div className="progress-track">
+                    <div
+                      className={`progress-fill ${color}`}
+                      style={{
+                        width: `${progress}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </>
+  );
 }
 
 function Stat({ icon, label, value, hint, color }: { icon: React.ReactNode; label: string; value: string; hint: string; color: string }) { return <div className="stat-card"><div className={`stat-icon ${color}`}>{icon}</div><div><p>{label}</p><strong>{value}</strong><small>{hint}</small></div></div> }
