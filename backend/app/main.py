@@ -13,6 +13,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "https://d2e2am3pg7smqe.cloudfront.net",
     ],  # Only allow browser requests from these frontends
 
     allow_credentials=True,
