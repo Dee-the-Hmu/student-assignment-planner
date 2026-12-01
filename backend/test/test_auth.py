@@ -42,3 +42,50 @@ def test_register_user():
     # Make sure sensitive password information is NEVER returned by the API
     assert "password" not in data
     assert "password_hashed" not in data
+
+
+def test_login_and_get_current_user():
+    unique_id = str(uuid4().int % 1_000_000_000).zfill(9)
+    unique_email = f"login_{uuid4().hex[:8]}@example.com"
+    password = "Password123!"
+
+    # Create a user first
+    register_response = client.post(
+        "/auth/register",
+        json={
+            "sjsu_id": unique_id,
+            "name": "Login Student",
+            "email": unique_email,
+            "password": password,
+        },
+    )
+
+    assert register_response.status_code == 201
+
+    # Log in
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": unique_email,
+            "password": password,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    login_data = login_response.json()
+    assert "access_token" in login_data
+    assert login_data["token_type"] == "bearer"
+
+    # Use the token to access a protected endpoint
+    token = login_data["access_token"]
+
+    me_response = client.get(
+        "/auth/me",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert me_response.status_code == 200
+    assert me_response.json()["email"] == unique_email
