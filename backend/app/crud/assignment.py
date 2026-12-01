@@ -1,10 +1,10 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from models.assignment import Assignment
-from schemas.assignment import AssignmentCreate, AssignmentUpdate
+from app.models.assignment import Assignment
+from app.schemas.assignment import AssignmentCreate, AssignmentUpdate
 
-from models.course import Course
+from app.models.course import Course
 
 
 def create_assignment(db: Session, assignment: AssignmentCreate, course_id: int, user_id: int) -> Assignment | None:

@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from models.course import Course
-from schemas.course import CourseCreate, CourseUpdate
+from app.models.course import Course
+from app. schemas.course import CourseCreate, CourseUpdate
 
 def create_course(db: Session, course : CourseCreate, user_id: int)-> Course:
     db_course = Course(
