@@ -13,7 +13,8 @@ CRUD functions for User, Course, Assignment
 - get_course_by_id(db: Session, course_id: int, user_id: int) -> Course | None
 - update_course(db: Session, course_id: int, user_id: int, course_data: CourseUpdate) -> Course | None
 - delete_course(db: Session, course_id: int, user_id: int) -> bool
-
+- get_course_by_name_and_code(db: Session, user_id: int, name: str, code: str) -> Course | None 
+    for a user can only have 1 unique course (no duplicate courses with the same name and same code )
 # Assignment
 - create_assignment(db, assignment: AssignmentCreate, course_id: int, user_id: int) -> Assignment | None 
 - get_assignments_by_user_id(db, user_id: int) -> list[Assignment]

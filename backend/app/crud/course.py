@@ -67,3 +67,16 @@ def delete_course(db: Session, course_id: int, user_id: int) -> bool:
     db.commit()
 
     return True
+
+
+def get_course_by_name_and_code(db: Session, 
+                                user_id: int, 
+                                name: str, 
+                                code: str) -> Course | None:
+    statement = select(Course).where(
+        Course.user_id == user_id,
+        Course.name == name, 
+        Course.code == code,
+    )
+
+    return db.scalar(statement)
