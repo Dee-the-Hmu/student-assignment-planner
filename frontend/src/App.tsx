@@ -1,4 +1,18 @@
-import { type FormEvent, useMemo, useState } from 'react'
+import {
+  type FormEvent,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  type User,
+} from "./api/auth";
+
 import {
   Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
@@ -26,23 +40,99 @@ const initialAssignments: Assignment[] = [
 ]
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [page, setPage] = useState<Page>('dashboard')
-  const [assignments, setAssignments] = useState(initialAssignments)
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [showAdd, setShowAdd] = useState(false)
-  const [search, setSearch] = useState('')
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const completed = assignments.filter(a => a.status === 'Completed').length
-  const filtered = useMemo(() => assignments.filter(a => `${a.title} ${a.course}`.toLowerCase().includes(search.toLowerCase())), [assignments, search])
-  const toggleComplete = (id: number) => setAssignments(items => items.map(a => a.id === id ? { ...a, status: a.status === 'Completed' ? 'Not started' : 'Completed' } : a))
-  const addAssignment = (title: string, course: string, date: string) => {
-    setAssignments(items => [{ id: Date.now(), title, course, due: date === 'Nov 17, 2026' ? 'Today' : date, date, status: 'Not started', priority: 'Medium' }, ...items])
-    setShowAdd(false)
+  const [page, setPage] = useState<Page>("dashboard");
+  const [assignments, setAssignments] = useState(initialAssignments);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState("");
+
+  // Check whether a saved JWT token is still valid
+  useEffect(() => {
+    const token = localStorage.getItem("access_token");
+
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+
+    getCurrentUser()
+      .then((currentUser) => {
+        setUser(currentUser);
+      })
+      .catch(() => {
+        // Remove expired or invalid token
+        logoutUser();
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
+  }, []);
+
+  const completed = assignments.filter(
+    (assignment) => assignment.status === "Completed",
+  ).length;
+
+  const filtered = useMemo(
+    () =>
+      assignments.filter((assignment) =>
+        `${assignment.title} ${assignment.course}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+      ),
+    [assignments, search],
+  );
+
+  const toggleComplete = (id: number) => {
+    setAssignments((items) =>
+      items.map((assignment) =>
+        assignment.id === id
+          ? {
+              ...assignment,
+              status:
+                assignment.status === "Completed"
+                  ? "Not started"
+                  : "Completed",
+            }
+          : assignment,
+      ),
+    );
+  };
+
+  const addAssignment = (
+    title: string,
+    course: string,
+    date: string,
+  ) => {
+    setAssignments((items) => [
+      {
+        id: Date.now(),
+        title,
+        course,
+        due: date,
+        date,
+        status: "Not started",
+        priority: "Medium",
+      },
+      ...items,
+    ]);
+
+    setShowAdd(false);
+  };
+  
+  const handleLogout = () => {
+    logoutUser();
+    setUser(null);
+  };
+
+  if (authLoading) {
+    return <div className="auth-shell">Loading...</div>;
   }
 
-  if (!isLoggedIn) {
-    return <AuthPage onLogin={() => setIsLoggedIn(true)} />
+  if (!user) {
+    return <AuthPage onAuthenticated={setUser} />;
   }
 
   return <div className="app-shell">
@@ -55,11 +145,23 @@ function App() {
         <NavItem icon={<BookOpen size={19} />} label="Courses" active={page === 'courses'} onClick={() => { setPage('courses'); setSidebarOpen(false) }} />
         <NavItem icon={<CalendarDays size={19} />} label="Calendar" soon onClick={() => {}} />
       </nav>
-      <div className="sidebar-bottom"><NavItem icon={<Settings size={19} />} label="Settings" onClick={() => {}} /><NavItem icon={<LogOut size={19} />} label="Log out" onClick={() => {}} /></div>
+      <div className="sidebar-bottom"><NavItem icon={<Settings size={19} />} label="Settings" onClick={() => {}} />
+      <NavItem
+        icon={<LogOut size={19} />}
+        label="Log out"
+        onClick={handleLogout}
+      />
+      </div>
     </aside>
     {sidebarOpen && <div className="mobile-backdrop" onClick={() => setSidebarOpen(false)} />}
     <main className="main-content">
-      <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button><div className="topbar-spacer" /><button className="icon-button"><Bell size={19} /><span className="notification-dot" /></button><div className="user-avatar">MY</div><div className="user-name">Mari Yamaguchi</div><ChevronRight size={16} className="muted" /></header>
+      <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button><div className="topbar-spacer" /><button className="icon-button"><Bell size={19} /><span className="notification-dot" /></button>
+      <div className="user-avatar">
+      {user.name.slice(0, 2).toUpperCase()}
+    </div>
+
+    <div className="user-name">{user.name}</div>
+      <ChevronRight size={16} className="muted" /></header>
       <div className="page-wrap">
         {page === 'dashboard' && <Dashboard assignments={assignments} completed={completed} onNavigate={setPage} onToggle={toggleComplete} onAdd={() => setShowAdd(true)} />}
         {page === 'courses' && <Courses />}
@@ -70,37 +172,192 @@ function App() {
   </div>
 }
 
-function AuthPage({ onLogin }: { onLogin: () => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+function AuthPage({
+  onAuthenticated,
+}: {
+  onAuthenticated: (user: User) => void;
+}) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [sjsuId, setSjsuId] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    onLogin()
-  }
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
 
-  return <div className="auth-shell">
-    <div className="auth-decoration auth-decoration-one" />
-    <div className="auth-decoration auth-decoration-two" />
-    <div className="auth-card">
-      <div className="auth-brand"><div className="brand-mark"><Sparkles size={18} /></div><span>StudyFlow</span></div>
-      <div className="auth-heading">
-        <p className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</p>
-        <h1>{mode === 'login' ? 'Welcome back!' : 'Create your account'}</h1>
-        <p>{mode === 'login' ? 'Sign in to continue planning your semester.' : 'Start organizing your assignments today.'}</p>
+    try {
+      // Register the user first
+      if (mode === "register") {
+        await registerUser({
+          sjsu_id: sjsuId,
+          name,
+          email,
+          password,
+        });
+      }
+
+      // Login after registration, or login directly
+      const loginResponse = await loginUser({
+        email,
+        password,
+      });
+
+      // Save JWT for future protected requests
+      localStorage.setItem(
+        "access_token",
+        loginResponse.access_token,
+      );
+
+      // Get the complete logged-in user
+      const currentUser = await getCurrentUser();
+
+      onAuthenticated(currentUser);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Authentication failed",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-decoration auth-decoration-one" />
+      <div className="auth-decoration auth-decoration-two" />
+
+      <div className="auth-card">
+        <div className="auth-brand">
+          <div className="brand-mark">
+            <Sparkles size={18} />
+          </div>
+          <span>StudyFlow</span>
+        </div>
+
+        <div className="auth-heading">
+          <p className="eyebrow">
+            {mode === "login" ? "WELCOME BACK" : "GET STARTED"}
+          </p>
+
+          <h1>
+            {mode === "login"
+              ? "Welcome back!"
+              : "Create your account"}
+          </h1>
+
+          <p>
+            {mode === "login"
+              ? "Sign in to continue planning your semester."
+              : "Start organizing your assignments today."}
+          </p>
+        </div>
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          {mode === "register" && (
+            <>
+              <label>
+                SJSU ID
+                <input
+                  required
+                  value={sjsuId}
+                  onChange={(event) =>
+                    setSjsuId(event.target.value)
+                  }
+                  placeholder="123456789"
+                  minLength={9}
+                  maxLength={9}
+                />
+              </label>
+
+              <label>
+                Full name
+                <input
+                  required
+                  value={name}
+                  onChange={(event) =>
+                    setName(event.target.value)
+                  }
+                  placeholder="Mari Yamaguchi"
+                />
+              </label>
+            </>
+          )}
+
+          <label>
+            Email address
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(event) =>
+                setEmail(event.target.value)
+              }
+              placeholder="you@example.com"
+            />
+          </label>
+
+          <label>
+            Password
+            <input
+              required
+              type="password"
+              minLength={6}
+              value={password}
+              onChange={(event) =>
+                setPassword(event.target.value)
+              }
+              placeholder="At least 6 characters"
+            />
+          </label>
+
+          {error && <p className="error-message">{error}</p>}
+
+          <button
+            className="primary-button auth-submit"
+            type="submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting
+              ? "Please wait..."
+              : mode === "login"
+                ? "Sign in"
+                : "Create account"}
+
+            <ChevronRight size={17} />
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === "login"
+            ? "Don't have an account?"
+            : "Already have an account?"}
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === "login" ? "register" : "login");
+              setError("");
+            }}
+          >
+            {mode === "login" ? "Create one" : "Sign in"}
+          </button>
+        </p>
       </div>
-      <form className="auth-form" onSubmit={handleSubmit}>
-        {mode === 'register' && <label>Full name<input required value={name} onChange={event => setName(event.target.value)} placeholder="Mari Yamaguchi" /></label>}
-        <label>Email address<input required type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-        <label>Password<input required type="password" minLength={6} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 6 characters" /></label>
-        <button className="primary-button auth-submit" type="submit">{mode === 'login' ? 'Sign in' : 'Create account'} <ChevronRight size={17} /></button>
-      </form>
-      <p className="auth-switch">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'} <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create one' : 'Sign in'}</button></p>
+
+      <p className="auth-footer">
+        A simpler way to stay on top of your studies.
+      </p>
     </div>
-    <p className="auth-footer">A simpler way to stay on top of your studies.</p>
-  </div>
+  );
 }
 
 function NavItem({ icon, label, active, badge, soon, onClick }: { icon: React.ReactNode; label: string; active?: boolean; badge?: number; soon?: boolean; onClick: () => void }) {
