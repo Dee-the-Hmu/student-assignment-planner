@@ -14,6 +14,14 @@ import {
 } from "./api/auth";
 
 import {
+  createCourse,
+  deleteCourse,
+  getCourses,
+  updateCourse,
+  type Course as ApiCourse,
+} from "./api/courses";
+
+import {
   Bell, BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
   Settings, Sparkles, Target, X, XCircle,
@@ -378,7 +386,323 @@ function AssignmentRow({ assignment: a, onToggle }: { assignment: Assignment; on
 
 function Assignments({ assignments, search, setSearch, onToggle, onAdd }: { assignments: Assignment[]; search: string; setSearch: (s: string) => void; onToggle: (id: number) => void; onAdd: () => void }) { return <><div className="page-title-row"><div><p className="eyebrow">YOUR WORK</p><h1>Assignments</h1><p className="subtitle">Manage your deadlines and keep making progress.</p></div><button className="primary-button" onClick={onAdd}><Plus size={18} /> Add assignment</button></div><div className="toolbar"><div className="search-box"><Search size={18} /><input placeholder="Search assignments..." value={search} onChange={e => setSearch(e.target.value)} /></div><select><option>All courses</option>{courses.map(c => <option key={c.id}>{c.code}</option>)}</select><select><option>All statuses</option><option>Not started</option><option>In progress</option><option>Completed</option></select></div><section className="panel full-panel"><div className="table-head"><span>ASSIGNMENT</span><span>COURSE</span><span>DUE DATE</span><span>STATUS</span><span /></div>{assignments.map(a => <div className="table-row" key={a.id}><div className="table-assignment"><button className={`check-box ${a.status === 'Completed' ? 'checked' : ''}`} onClick={() => onToggle(a.id)}>{a.status === 'Completed' && <Check size={14} />}</button><b>{a.title}</b></div><span>{a.course}</span><span>{a.date}</span><span className={`status-pill ${a.status.toLowerCase().replace(' ', '-')}`}>{a.status}</span><ChevronRight size={17} className="muted" /></div>)}</section></> }
 
-function Courses() { return <><div className="page-title-row"><div><p className="eyebrow">YOUR CLASSES</p><h1>Courses</h1><p className="subtitle">Organize your semester one course at a time.</p></div><button className="primary-button"><Plus size={18} /> Add course</button></div><div className="course-grid">{courses.map(c => <div className="course-card" key={c.id}><div className={`course-card-top ${c.color}`}><span>{c.code}</span><button className="more-button">•••</button></div><div className="course-card-body"><h3>{c.name}</h3><p>{c.instructor}</p><div className="course-card-progress"><div className="progress-label"><span>Progress</span><b>{Math.round(c.completed / c.total * 100)}%</b></div><div className="progress-track"><div className={`progress-fill ${c.color}`} style={{ width: `${c.completed / c.total * 100}%` }} /></div></div><div className="course-footer"><span><ClipboardList size={15} /> {c.total} assignments</span><span>{c.completed} done</span></div></div></div>)}</div></> }
+function Courses() {
+  const [courses, setCourses] = useState<ApiCourse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCourse, setEditingCourse] =
+    useState<ApiCourse | null>(null);
+
+  const [courseName, setCourseName] = useState("");
+  const [courseCode, setCourseCode] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingCourseId, setDeletingCourseId] =
+    useState<number | null>(null);
+
+  useEffect(() => {
+    getCourses()
+      .then((data) => {
+        setCourses(data);
+      })
+      .catch((error) => {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not load courses",
+        );
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, []);
+
+  function openAddModal() {
+    setEditingCourse(null);
+    setCourseName("");
+    setCourseCode("");
+    setError("");
+    setIsModalOpen(true);
+  }
+
+  function openEditModal(course: ApiCourse) {
+    setEditingCourse(course);
+    setCourseName(course.name);
+    setCourseCode(course.code);
+    setError("");
+    setIsModalOpen(true);
+  }
+
+  function closeModal() {
+    setIsModalOpen(false);
+    setEditingCourse(null);
+    setCourseName("");
+    setCourseCode("");
+  }
+
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      if (editingCourse) {
+        const updatedCourse = await updateCourse(
+          editingCourse.id,
+          {
+            name: courseName,
+            code: courseCode,
+          },
+        );
+
+        setCourses((currentCourses) =>
+          currentCourses.map((course) =>
+            course.id === updatedCourse.id
+              ? updatedCourse
+              : course,
+          ),
+        );
+      } else {
+        const newCourse = await createCourse({
+          name: courseName,
+          code: courseCode,
+        });
+
+        setCourses((currentCourses) => [
+          ...currentCourses,
+          newCourse,
+        ]);
+      }
+
+      closeModal();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not save course",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleDelete(course: ApiCourse) {
+    const confirmed = window.confirm(
+      `Delete ${course.code} - ${course.name}?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setError("");
+    setDeletingCourseId(course.id);
+
+    try {
+      await deleteCourse(course.id);
+
+      setCourses((currentCourses) =>
+        currentCourses.filter(
+          (currentCourse) =>
+            currentCourse.id !== course.id,
+        ),
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete course",
+      );
+    } finally {
+      setDeletingCourseId(null);
+    }
+  }
+
+  if (isLoading) {
+    return <p>Loading courses...</p>;
+  }
+
+  return (
+    <>
+      <div className="page-title-row">
+        <div>
+          <p className="eyebrow">YOUR CLASSES</p>
+          <h1>Courses</h1>
+          <p className="subtitle">
+            Organize your semester one course at a time.
+          </p>
+        </div>
+
+        <button
+          className="primary-button"
+          onClick={openAddModal}
+        >
+          <Plus size={18} />
+          Add course
+        </button>
+      </div>
+
+      {error && <p className="error-message">{error}</p>}
+
+      <div className="course-grid">
+        {courses.map((course, index) => {
+          const colors = [
+            "violet",
+            "blue",
+            "orange",
+            "green",
+          ];
+
+          const color = colors[index % colors.length];
+
+          return (
+            <div className="course-card" key={course.id}>
+              <div className={`course-card-top ${color}`}>
+                <span>{course.code}</span>
+
+                <button
+                  type="button"
+                  className="more-button"
+                  onClick={() => openEditModal(course)}
+                >
+                  Edit
+                </button>
+              </div>
+
+              <div className="course-card-body">
+                <h3>{course.name}</h3>
+                <p>{course.code}</p>
+
+                <div className="course-card-progress">
+                  <div className="progress-label">
+                    <span>Progress</span>
+                    <b>0%</b>
+                  </div>
+
+                  <div className="progress-track">
+                    <div
+                      className={`progress-fill ${color}`}
+                      style={{ width: "0%" }}
+                    />
+                  </div>
+                </div>
+
+                <div className="course-footer">
+                  <span>
+                    <ClipboardList size={15} />
+                    0 assignments
+                  </span>
+
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={
+                      deletingCourseId === course.id
+                    }
+                    onClick={() => handleDelete(course)}
+                  >
+                    {deletingCourseId === course.id
+                      ? "Deleting..."
+                      : "Delete"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {isModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={closeModal}
+        >
+          <div
+            className="modal"
+            onClick={(event) =>
+              event.stopPropagation()
+            }
+          >
+            <div className="modal-header">
+              <div>
+                <h2>
+                  {editingCourse
+                    ? "Edit course"
+                    : "New course"}
+                </h2>
+
+                <p>
+                  {editingCourse
+                    ? "Update your course information."
+                    : "Add a course to your planner."}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="icon-button"
+                onClick={closeModal}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <label>
+                Course name
+                <input
+                  required
+                  value={courseName}
+                  onChange={(event) =>
+                    setCourseName(event.target.value)
+                  }
+                  placeholder="Operating Systems"
+                />
+              </label>
+
+              <label>
+                Course code
+                <input
+                  required
+                  value={courseCode}
+                  onChange={(event) =>
+                    setCourseCode(event.target.value)
+                  }
+                  placeholder="CS149"
+                />
+              </label>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={closeModal}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Saving..."
+                    : editingCourse
+                      ? "Save changes"
+                      : "Add course"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 function AddModal({ onClose, onAdd }: { onClose: () => void; onAdd: (title: string, course: string, date: string) => void }) { const [title, setTitle] = useState(''); const [course, setCourse] = useState('CS 149'); const [date, setDate] = useState('Nov 21, 2026'); return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={e => e.stopPropagation()}><div className="modal-header"><div><h2>New assignment</h2><p>Add something to your study plan.</p></div><button className="icon-button" onClick={onClose}><X size={20} /></button></div><label>Assignment name<input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Reading response" /></label><div className="form-row"><label>Course<select value={course} onChange={e => setCourse(e.target.value)}>{courses.map(c => <option key={c.id}>{c.code}</option>)}</select></label><label>Due date<input value={date} onChange={e => setDate(e.target.value)} /></label></div><div className="modal-actions"><button className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={!title.trim()} onClick={() => onAdd(title, course, date)}>Add assignment</button></div></div></div> }
 
