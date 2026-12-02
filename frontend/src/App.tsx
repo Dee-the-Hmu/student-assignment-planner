@@ -31,7 +31,7 @@ import {
 } from "./api/assignments";
 
 import {
-  BookOpen, CalendarDays, Check, CheckCircle2, ChevronRight,
+  BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight,
   ClipboardList, Clock3, LayoutDashboard, LogOut, Menu, Plus, Search,
   Sparkles, Target, X, XCircle,
 } from 'lucide-react'
@@ -144,6 +144,11 @@ function App() {
     setUser(null);
   };
 
+  const navigateTo = (nextPage: Page) => {
+    setPage(nextPage);
+    setSidebarOpen(false);
+  };
+
   if (authLoading) {
     return <div className="auth-shell">Loading...</div>;
   }
@@ -154,20 +159,30 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
-      <div className="brand"><div className="brand-mark"><Sparkles size={18} /></div><span>StudyFlow</span></div>
+      <div className="brand">
+        <div className="brand-mark"><Sparkles size={18} /></div>
+        <span>StudyFlow</span>
+        <button
+          type="button"
+          className="icon-button sidebar-close"
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <X size={20} />
+        </button>
+      </div>
       <div className="workspace-label">MY WORKSPACE</div>
       <nav>
-        <NavItem icon={<LayoutDashboard size={19} />} label="Dashboard" active={page === 'dashboard'} onClick={() => { setPage('dashboard'); setSidebarOpen(false) }} />
+        <NavItem icon={<LayoutDashboard size={19} />} label="Dashboard" active={page === 'dashboard'} onClick={() => navigateTo('dashboard')} />
         <NavItem
           icon={<ClipboardList size={19} />}
           label="Assignments"
           active={page === "assignments"}
           onClick={() => {
-            setPage("assignments");
-            setSidebarOpen(false);
+            navigateTo("assignments");
           }}
         />
-        <NavItem icon={<BookOpen size={19} />} label="Courses" active={page === 'courses'} onClick={() => { setPage('courses'); setSidebarOpen(false) }} />
+        <NavItem icon={<BookOpen size={19} />} label="Courses" active={page === 'courses'} onClick={() => navigateTo('courses')} />
         <NavItem icon={<CalendarDays size={19} />} label="Calendar" soon onClick={() => {}} />
       </nav>
       <div className="sidebar-bottom">
@@ -181,6 +196,24 @@ function App() {
     {sidebarOpen && <div className="mobile-backdrop" onClick={() => setSidebarOpen(false)} />}
     <main className="main-content">
       <header className="topbar">
+      <button
+        type="button"
+        className="icon-button mobile-menu"
+        aria-label="Open navigation"
+        onClick={() => setSidebarOpen(true)}
+      >
+        <Menu size={21} />
+      </button>
+      {page !== "dashboard" && (
+        <button
+          type="button"
+          className="icon-button mobile-back"
+          aria-label="Back to dashboard"
+          onClick={() => navigateTo("dashboard")}
+        >
+          <ChevronLeft size={21} />
+        </button>
+      )}
       <div className="topbar-spacer" />
       <div className="user-avatar">
       {user.name.slice(0, 2).toUpperCase()}
@@ -192,7 +225,7 @@ function App() {
         {page === "dashboard" && (
         <Dashboard
           userName={user.name}
-          onNavigate={setPage}
+          onNavigate={navigateTo}
         />
         )}
         {page === 'courses' && <Courses />}
