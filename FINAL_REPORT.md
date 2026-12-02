@@ -56,6 +56,8 @@ The team collaborated during integration and testing so that the frontend, backe
 - pwdlib: https://frankie567.github.io/pwdlib/
 - PyJWT: https://pyjwt.readthedocs.io/
 - Google Fonts: https://fonts.google.com/
+
+  
 The team should add any additional external examples, generated assets, or development assistance required by the course's disclosure policy before submitting the final report.
 
 
