@@ -77,6 +77,8 @@ pytest
 The repository includes 14 FastAPI TestClient tests: 2 authentication tests, 6 course tests, and 6 assignment tests.
 ## Deployment and test access
 The current frontend deployment URL is provided by the deployment owner and should be confirmed before submission. The final submission must include a non-personal test account if login is required. **Important:** Database credentials and JWT secrets must never be placed in this README or committed to GitHub.
+Frontend: https://d2e2am3pg7smqe.cloudfront.net/
+API: https://dnq3xnffq1qt7.cloudfront.net/
 ## Known limitations
 - The Calendar item is currently marked as planned for a future version.
 - Study streak tracking is not implemented yet.
